@@ -1,0 +1,55 @@
+services:
+  traefik:
+    image: traefik
+    command:
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+    ports:
+      - "80:80"
+      - "8080:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  swagger-ui:
+    image: swaggerapi/swagger-ui
+    environment:
+      URLS: '[{ "url": "/users/openapi.json", "name": "Users Service" }, { "url": "/echo/openapi.json", "name": "Echo Service" }]'
+      BASE_URL: /docs
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.swagger.rule=PathPrefix(`/docs`)"
+      - "traefik.http.routers.swagger.entrypoints=web"
+      - "traefik.http.services.swagger.loadbalancer.server.port=8080"
+
+  users:
+    build:
+      context: ./users
+      dockerfile: Dockerfile
+    environment:
+      - DATA_PATH=/root/data/users.json
+    volumes:
+      - users_data:/root/data
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.users.rule=PathPrefix(`/users`)"
+      - "traefik.http.routers.users.entrypoints=web"
+      - "traefik.http.middlewares.users-strip.stripprefix.prefixes=/users"
+      - "traefik.http.routers.users.middlewares=users-strip"
+      - "traefik.http.services.users.loadbalancer.server.port=8080"
+
+  echo:
+    build:
+      context: ./echo
+      dockerfile: Dockerfile
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.echo.rule=PathPrefix(`/echo`)"
+      - "traefik.http.routers.echo.entrypoints=web"
+      - "traefik.http.middlewares.echo-strip.stripprefix.prefixes=/echo"
+      - "traefik.http.routers.echo.middlewares=echo-strip"
+      - "traefik.http.services.echo.loadbalancer.server.port=8080"
+
+volumes:
+  users_data:

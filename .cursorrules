@@ -1,0 +1,80 @@
+# Правила для AI-ассистента Cursor
+
+## Архитектура проекта
+Это микросервисная архитектура на Go с использованием Traefik в качестве reverse proxy.
+
+### Стек технологий
+- **Язык**: Go
+- **Веб-фреймворк**: Gin (github.com/gin-gonic/gin)
+- **OpenAPI/FastAPI**: go-fastapi (github.com/sashabaranov/go-fastapi)
+- **Reverse Proxy**: Traefik
+- **Документация**: Swagger UI
+- **Контейнеризация**: Docker, Docker Compose
+
+### Структура сервисов
+1. **users** - сервис управления пользователями
+   - Путь: `/users`
+   - Порт: 8080 (внутренний)
+   - Хранилище: JSON файл
+   - API endpoints: `/api/create`, `/api/list`
+
+2. **echo** - сервис эхо
+   - Путь: `/echo`
+   - Порт: 8080 (внутренний)
+   - API endpoints: `/api/echo`
+
+3. **traefik** - reverse proxy
+   - Dashboard: http://localhost:8080
+   - Web entrypoint: http://localhost:80
+
+4. **swagger-ui** - документация API
+   - Путь: `/docs`
+
+## Правила разработки
+
+### Go код
+- Использовать стандартный стиль форматирования Go (`gofmt`)
+- Структура пакетов:
+  - `handlers/` - HTTP обработчики
+  - `models/` - модели данных
+  - `storage/` - слой работы с хранилищем (если есть)
+- Использовать go-fastapi для определения endpoints с автоматической генерацией OpenAPI схемы
+- Всегда проверять ошибки и логировать их
+- Использовать переменные окружения для конфигурации (например, `DATA_PATH`)
+
+### HTTP Handlers
+- Использовать `fastapi.NewRouter()` для регистрации endpoints
+- Использовать `myRouter.AddCall()` для добавления обработчиков
+- Регистрировать `POST /api/*path` для обработки всех API вызовов через `myRouter.GinHandler`
+- Добавлять `GET /openapi.json` для экспорта OpenAPI схемы
+
+### Docker и Traefik
+- Каждый сервис работает на порту 8080 внутри контейнера
+- Использовать Traefik labels для конфигурации маршрутизации:
+  - `traefik.enable=true` - включить сервис
+  - `traefik.http.routers.<service>.rule=PathPrefix(\`/<service>\`)` - правило маршрутизации
+  - `traefik.http.middlewares.<service>-strip.stripprefix.prefixes=/<service>` - middleware для удаления префикса
+  - `traefik.http.routers.<service>.middlewares=<service>-strip` - подключение middleware
+- Префикс пути должен быть удален перед отправкой на сервис (stripprefix)
+
+### OpenAPI/Swagger
+- Каждый сервис экспортирует свою OpenAPI схему через `/openapi.json`
+- Настраивать `swagger.Info.Title` и `swagger.Info.Version`
+- Указывать `swagger.BasePath` для правильного формирования путей
+
+### Общие рекомендации
+- При добавлении нового сервиса:
+  1. Создать директорию с именем сервиса
+  2. Добавить `Dockerfile`, `go.mod`, `main.go`
+  3. Добавить handlers и models в соответствующие папки
+  4. Зарегистрировать в `docker-compose.yml` с нужными Traefik labels
+  5. Добавить в Swagger UI urls
+- Использовать `gin.Default()` для создания роутера с логированием
+- Запускать сервисы на порту `:8080`
+- При работе с хранилищем использовать volumes в Docker для персистентности данных
+
+### Язык коммуникации
+- Комментарии в коде: русский или английский (в зависимости от контекста)
+- Сообщения об ошибках: английский
+- Логи: английский
+
